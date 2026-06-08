@@ -55,6 +55,102 @@ Useful options include:
  * `OP2_CUDA_ARCHITECTURES="70;80;90"`
  * `OP2_HIP_ARCHITECTURES="gfx90a;gfx942"`
 
+### CMake application helpers
+The OP2 CMake build provides helper functions for OP2 applications in
+`cmake/OP2App.cmake`. They are included automatically when building the example
+applications from this repository. External projects can link directly to the
+installed runtime targets after `find_package(OP2)`, but should currently include
+`OP2App.cmake` from a source checkout if they want to use the application helper
+functions as well.
+
+Runtime targets are regular CMake targets. Prefer linking to those targets
+instead of adding OP2 include directories, compile definitions, or libraries by
+hand:
+
+```cmake
+find_package(OP2 REQUIRED)
+
+add_executable(my_tool my_tool.cpp)
+target_link_libraries(my_tool PRIVATE OP2::seq)
+```
+
+Available targets depend on the configure options and discovered dependencies.
+Common targets are:
+ * `OP2::seq`
+ * `OP2::openmp`
+ * `OP2::mpi`
+ * `OP2::cuda`
+ * `OP2::hip`
+ * `OP2::fortran_seq`
+ * `OP2::fortran_openmp`
+ * `OP2::fortran_mpi`
+ * `OP2::HDF5Seq`
+ * `OP2::HDF5Par`
+
+Use `if(TARGET OP2::<name>)` when an application has optional variants. This is
+the preferred way to keep application CMake files portable across builds with
+different MPI, HDF5, CUDA, HIP, or Fortran availability.
+
+For C/C++ OP2 applications, use `op2_add_cpp_application`:
+
+```cmake
+op2_add_cpp_application(airfoil
+  TARGET_PREFIX airfoil_plain_dp
+  SOURCES airfoil.cpp
+  VARIANTS seq genseq openmp cuda hip c_cuda c_hip
+           mpi_seq mpi_genseq mpi_openmp mpi_cuda mpi_hip mpi_c_cuda mpi_c_hip)
+```
+
+The first argument is the executable base name. For each buildable variant, the
+helper creates a CMake target named `<prefix>_<name>_<variant>` when
+`TARGET_PREFIX` is set, otherwise `<name>_<variant>`. The executable file keeps
+the canonical OP2 name `<name>_<variant>`, so prefixes can be used to avoid
+CMake target-name collisions without changing generated executable names.
+
+Supported C/C++ arguments are:
+ * `SOURCES`: Required input source files passed to the OP2 translator.
+ * `VARIANTS`: Optional list of variants to model. If omitted, all known C/C++
+   serial, OpenMP, CUDA, HIP, and MPI variants are considered.
+ * `TARGET_PREFIX`: Optional prefix for CMake target names only.
+ * `OUTPUT_DIRECTORY`: Optional directory for translator output. The default is
+   under the current binary directory.
+ * `INCLUDES`: Extra include directories passed both to the translator and to
+   the compiled application targets.
+ * `DEFINES`: Compile definitions added to the application targets.
+ * `TRANSLATOR_ARGS`: Extra arguments passed through to the OP2 translator.
+ * `HDF5`: Marks the app as requiring HDF5. Serial variants require
+   `OP2::HDF5Seq`; MPI variants require `OP2::HDF5Par`.
+
+Variant names with the `mpi_` prefix build MPI executables and define `USE_MPI`.
+The plain `seq` variant is built from the original source. Generated variants
+run the OP2 translator and compile the generated kernel source from the build
+tree. Variants whose runtime target is unavailable are skipped.
+
+For Fortran OP2 applications, use `op2_add_fortran_application`:
+
+```cmake
+op2_add_fortran_application(airfoil_hdf5
+  TARGET_PREFIX fortran_airfoil
+  SOURCES airfoil_constants.F90 airfoil_kernels.F90 airfoil.F90
+  DEFINES HDF5
+  TRANSLATOR_ARGS --consts-module airfoil_constants.F90
+  HDF5
+  VARIANTS seq mpi_seq)
+```
+
+Supported Fortran arguments are:
+ * `SOURCES`: Required Fortran source files.
+ * `VARIANTS`: Optional list of variants. The default is `seq` and `mpi_seq`.
+ * `TARGET_PREFIX`, `INCLUDES`, `DEFINES`, `TRANSLATOR_ARGS`, and `HDF5`: Same
+   meaning as for C/C++ applications.
+ * `GENERATED_KERNELS`: Extra generated Fortran kernel sources for generated
+   variants. Generated Fortran variants are skipped unless these byproducts are
+   modeled explicitly.
+
+Fortran application targets enable Fortran preprocessing and use a target-local
+module output directory. GNU Fortran builds also receive the compatibility flags
+needed by the existing examples.
+
 The existing GNU Make build remains supported while the CMake app coverage is expanded.
 
 ## Citing
