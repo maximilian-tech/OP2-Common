@@ -36,6 +36,27 @@ Finally, to build OP2 and any of the apps:
  5. Run `make -j$(nproc)` in the `op2` directory to build the run-time libraries.
  6. Run `make -j$(nproc)` in any of the app directories to build the respective apps.
 
+## CMake build
+OP2 also has an incremental modern CMake build. The CMake build models runtime variants as exported targets such as `OP2::seq`, `OP2::openmp`, `OP2::fortran_seq`, and `OP2::fortran_openmp`, with public headers installed through CMake `FILE_SET`s. Optional MPI, HDF5, CUDA, HIP, and partitioning backends are configured only when their toolchains and libraries are found.
+
+```sh
+cmake -S . -B _build
+cmake --build _build -j$(nproc)
+cmake --install _build --prefix <install-prefix>
+```
+
+Useful options include:
+ * `OP2_ENABLE_FORTRAN={ON,OFF}`
+ * `OP2_ENABLE_MPI={ON,OFF}`
+ * `OP2_ENABLE_HDF5={ON,OFF}`
+ * `OP2_ENABLE_CUDA={ON,OFF}`
+ * `OP2_ENABLE_HIP={ON,OFF}`
+ * `OP2_ENABLE_APPS={ON,OFF}`
+ * `OP2_CUDA_ARCHITECTURES="70;80;90"`
+ * `OP2_HIP_ARCHITECTURES="gfx90a;gfx942"`
+
+The existing GNU Make build remains supported while the CMake app coverage is expanded.
+
 ## Citing
 To cite OP2, please reference the following paper:
 

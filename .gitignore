@@ -9,6 +9,10 @@
 *.so
 *.a
 
+# CMake build trees
+_build*/
+cmake-build-*/
+
 # Python artifacts
 *.pyc
 

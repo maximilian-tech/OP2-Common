@@ -1,0 +1,23 @@
+find_path(KaHIP_INCLUDE_DIR
+  NAMES kaHIP_interface.h
+  HINTS "${KaHIP_ROOT}" "$ENV{KAHIP_INSTALL_PATH}"
+  PATH_SUFFIXES include)
+
+find_library(KaHIP_LIBRARY
+  NAMES parhip_interface
+  HINTS "${KaHIP_ROOT}" "$ENV{KAHIP_INSTALL_PATH}"
+  PATH_SUFFIXES lib lib64)
+
+include(FindPackageHandleStandardArgs)
+find_package_handle_standard_args(KaHIP
+  REQUIRED_VARS KaHIP_INCLUDE_DIR KaHIP_LIBRARY)
+
+if(KaHIP_FOUND AND NOT TARGET KaHIP::KaHIP)
+  add_library(KaHIP::KaHIP INTERFACE IMPORTED)
+  set_target_properties(KaHIP::KaHIP PROPERTIES
+    INTERFACE_INCLUDE_DIRECTORIES "${KaHIP_INCLUDE_DIR}"
+    INTERFACE_LINK_LIBRARIES "${KaHIP_LIBRARY}"
+    INTERFACE_COMPILE_DEFINITIONS "HAVE_KAHIP")
+endif()
+
+mark_as_advanced(KaHIP_INCLUDE_DIR KaHIP_LIBRARY)

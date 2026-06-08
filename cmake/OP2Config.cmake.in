@@ -1,0 +1,10 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+find_dependency(Threads)
+@OP2_CONFIG_FIND_OPENMP@
+
+include("${CMAKE_CURRENT_LIST_DIR}/OP2Targets.cmake")
+
+check_required_components(OP2)
