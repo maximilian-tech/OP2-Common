@@ -77,19 +77,45 @@ function(op2_add_cpp_application name)
     list(APPEND translator_include_args -I "${inc}")
   endforeach()
 
-  set(generated_byproducts
-    "${out_dir}/seq/op2_kernels.cpp"
-    "${out_dir}/openmp/op2_kernels.cpp"
-    "${out_dir}/hip/op2_kernels.cpp"
-    "${out_dir}/c_hip/op2_kernels.cpp"
-    "${out_dir}/cuda/op2_kernels.cu"
-    "${out_dir}/c_cuda/op2_kernels.cu")
+  set(translation_targets "")
+  foreach(variant IN LISTS OP2_APP_VARIANTS)
+    op2_variant_runtime(runtime_target CXX "${variant}" "${OP2_APP_HDF5}")
+    if(NOT TARGET "${runtime_target}")
+      continue()
+    endif()
+
+    set(base_variant "${variant}")
+    if(variant MATCHES "^mpi_(.*)$")
+      set(base_variant "${CMAKE_MATCH_1}")
+    endif()
+
+    if(base_variant STREQUAL "seq")
+      continue()
+    elseif(base_variant STREQUAL "genseq")
+      list(APPEND translation_targets seq)
+    else()
+      list(APPEND translation_targets "${base_variant}")
+    endif()
+  endforeach()
+  list(REMOVE_DUPLICATES translation_targets)
+
+  set(translator_target_args "")
+  set(generated_byproducts "")
+  foreach(target_name IN LISTS translation_targets)
+    list(APPEND translator_target_args -t "${target_name}")
+    if(target_name STREQUAL "cuda" OR target_name STREQUAL "c_cuda")
+      list(APPEND generated_byproducts "${out_dir}/${target_name}/op2_kernels.cu")
+    else()
+      list(APPEND generated_byproducts "${out_dir}/${target_name}/op2_kernels.cpp")
+    endif()
+  endforeach()
 
   add_custom_command(
     OUTPUT ${translated_sources} ${generated_byproducts}
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${out_dir}"
-    COMMAND "${OP2_TRANSLATOR}" -v
+    COMMAND "${OP2_TRANSLATOR}"
             ${OP2_APP_TRANSLATOR_ARGS}
+            ${translator_target_args}
             ${translator_include_args}
             ${input_sources_abs}
             -o "${out_dir}"

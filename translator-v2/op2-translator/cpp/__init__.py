@@ -108,11 +108,12 @@ class Cpp(Lang):
             options=clang.cindex.TranslationUnit.PARSE_DETAILED_PROCESSING_RECORD,
         )
 
-        for diagnostic in iter(translation_unit.diagnostics):
-            # if diagnostic.severity >= clang.cindex.Diagnostic.Error:
-            #     raise ParseError(diagnostic.spelling, cpp.parser.parseLocation(diagnostic))
-
-            print(diagnostic)
+        if os.getenv("OP2_TRANSLATOR_DIAGNOSTICS") is not None:
+            for diagnostic in iter(translation_unit.diagnostics):
+                # The C++ parser currently tolerates libclang diagnostics because
+                # OP2 loop extraction can still succeed even when libclang reports
+                # issues in system headers or preprocessed source fragments.
+                print(diagnostic)
 
         return translation_unit, source
 
