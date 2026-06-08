@@ -1,0 +1,5 @@
+add_executable(airfoil_compare_dat compare.cpp)
+set_target_properties(airfoil_compare_dat PROPERTIES OUTPUT_NAME compare_dat)
+
+add_executable(airfoil_compare_bin comparebin.cpp)
+set_target_properties(airfoil_compare_bin PROPERTIES OUTPUT_NAME compare_bin)

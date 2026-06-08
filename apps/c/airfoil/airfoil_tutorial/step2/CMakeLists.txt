@@ -1,0 +1,6 @@
+add_executable(airfoil_tutorial_step2_airfoil_step2 airfoil_step2.cpp)
+set_target_properties(airfoil_tutorial_step2_airfoil_step2 PROPERTIES OUTPUT_NAME airfoil_step2)
+target_link_libraries(airfoil_tutorial_step2_airfoil_step2 PRIVATE OP2::seq)
+if(UNIX)
+  target_link_libraries(airfoil_tutorial_step2_airfoil_step2 PRIVATE m)
+endif()

@@ -36,7 +36,7 @@ endfunction()
 
 function(op2_add_cpp_application name)
   set(options HDF5)
-  set(one_value_args OUTPUT_DIRECTORY)
+  set(one_value_args OUTPUT_DIRECTORY TARGET_PREFIX)
   set(multi_value_args SOURCES VARIANTS INCLUDES DEFINES TRANSLATOR_ARGS)
   cmake_parse_arguments(OP2_APP "${options}" "${one_value_args}" "${multi_value_args}" ${ARGN})
 
@@ -49,13 +49,19 @@ function(op2_add_cpp_application name)
       mpi_seq mpi_genseq mpi_openmp mpi_cuda mpi_hip mpi_c_cuda mpi_c_hip)
   endif()
 
+  if(OP2_APP_TARGET_PREFIX)
+    set(target_base "${OP2_APP_TARGET_PREFIX}_${name}")
+  else()
+    set(target_base "${name}")
+  endif()
+
   if(OP2_APP_OUTPUT_DIRECTORY)
     set(out_dir "${OP2_APP_OUTPUT_DIRECTORY}")
   else()
     set(out_dir "${CMAKE_CURRENT_BINARY_DIR}/generated/${name}")
   endif()
 
-  add_custom_target("${name}_generate")
+  add_custom_target("${target_base}_generate")
 
   set(input_sources_abs "")
   foreach(src IN LISTS OP2_APP_SOURCES)
@@ -87,6 +93,17 @@ function(op2_add_cpp_application name)
     set(base_variant "${variant}")
     if(variant MATCHES "^mpi_(.*)$")
       set(base_variant "${CMAKE_MATCH_1}")
+      set(use_mpi TRUE)
+    else()
+      set(use_mpi FALSE)
+    endif()
+
+    if(OP2_APP_HDF5)
+      if(use_mpi AND NOT TARGET OP2::HDF5Par)
+        continue()
+      elseif(NOT use_mpi AND NOT TARGET OP2::HDF5Seq)
+        continue()
+      endif()
     endif()
 
     if(base_variant STREQUAL "seq")
@@ -124,9 +141,9 @@ function(op2_add_cpp_application name)
     VERBATIM
     COMMAND_EXPAND_LISTS)
 
-  add_custom_target("${name}_translate"
+  add_custom_target("${target_base}_translate"
     DEPENDS ${translated_sources} ${generated_byproducts})
-  add_dependencies("${name}_generate" "${name}_translate")
+  add_dependencies("${target_base}_generate" "${target_base}_translate")
 
   foreach(variant IN LISTS OP2_APP_VARIANTS)
     op2_variant_runtime(runtime_target CXX "${variant}" "${OP2_APP_HDF5}")
@@ -141,32 +158,42 @@ function(op2_add_cpp_application name)
       set(use_mpi TRUE)
     endif()
 
-    set(exe_name "${name}_${variant}")
+    if(OP2_APP_HDF5)
+      if(use_mpi AND NOT TARGET OP2::HDF5Par)
+        continue()
+      elseif(NOT use_mpi AND NOT TARGET OP2::HDF5Seq)
+        continue()
+      endif()
+    endif()
+
+    set(exe_name "${target_base}_${variant}")
+    set(output_name "${name}_${variant}")
     if(base_variant STREQUAL "seq")
       add_executable("${exe_name}" ${input_sources_abs})
     elseif(base_variant STREQUAL "genseq")
       add_executable("${exe_name}"
         ${translated_sources}
         "${out_dir}/seq/op2_kernels.cpp")
-      add_dependencies("${exe_name}" "${name}_translate")
+      add_dependencies("${exe_name}" "${target_base}_translate")
     elseif(base_variant STREQUAL "cuda" OR base_variant STREQUAL "c_cuda")
       set(cuda_source "${out_dir}/${base_variant}/op2_kernels.cu")
       add_executable("${exe_name}" ${translated_sources} "${cuda_source}")
-      add_dependencies("${exe_name}" "${name}_translate")
+      add_dependencies("${exe_name}" "${target_base}_translate")
       set_source_files_properties("${cuda_source}" PROPERTIES LANGUAGE CUDA)
       target_compile_definitions("${exe_name}" PRIVATE OP2_CUDA)
     elseif(base_variant STREQUAL "hip" OR base_variant STREQUAL "c_hip")
       set(hip_source "${out_dir}/${base_variant}/op2_kernels.cpp")
       add_executable("${exe_name}" ${translated_sources} "${hip_source}")
-      add_dependencies("${exe_name}" "${name}_translate")
+      add_dependencies("${exe_name}" "${target_base}_translate")
       target_compile_definitions("${exe_name}" PRIVATE OP2_HIP)
     else()
       add_executable("${exe_name}"
         ${translated_sources}
         "${out_dir}/${base_variant}/op2_kernels.cpp")
-      add_dependencies("${exe_name}" "${name}_translate")
+      add_dependencies("${exe_name}" "${target_base}_translate")
     endif()
 
+    set_target_properties("${exe_name}" PROPERTIES OUTPUT_NAME "${output_name}")
     target_include_directories("${exe_name}" PRIVATE
       "${CMAKE_CURRENT_SOURCE_DIR}"
       "${out_dir}"
@@ -190,7 +217,7 @@ endfunction()
 
 function(op2_add_fortran_application name)
   set(options HDF5)
-  set(one_value_args OUTPUT_DIRECTORY)
+  set(one_value_args OUTPUT_DIRECTORY TARGET_PREFIX)
   set(multi_value_args SOURCES VARIANTS INCLUDES DEFINES TRANSLATOR_ARGS GENERATED_KERNELS)
   cmake_parse_arguments(OP2_APP "${options}" "${one_value_args}" "${multi_value_args}" ${ARGN})
 
@@ -200,6 +227,12 @@ function(op2_add_fortran_application name)
 
   if(NOT OP2_APP_VARIANTS)
     set(OP2_APP_VARIANTS seq mpi_seq)
+  endif()
+
+  if(OP2_APP_TARGET_PREFIX)
+    set(target_base "${OP2_APP_TARGET_PREFIX}_${name}")
+  else()
+    set(target_base "${name}")
   endif()
 
   set(input_sources_abs "")
@@ -225,12 +258,26 @@ function(op2_add_fortran_application name)
       continue()
     endif()
 
-    set(exe_name "${name}_${variant}")
+    if(OP2_APP_HDF5)
+      if(variant MATCHES "^mpi_" AND NOT TARGET OP2::HDF5Par)
+        continue()
+      elseif(NOT variant MATCHES "^mpi_" AND NOT TARGET OP2::HDF5Seq)
+        continue()
+      endif()
+    endif()
+
+    set(exe_name "${target_base}_${variant}")
+    set(output_name "${name}_${variant}")
     add_executable("${exe_name}" ${input_sources_abs} ${OP2_APP_GENERATED_KERNELS})
+    set_target_properties("${exe_name}" PROPERTIES OUTPUT_NAME "${output_name}")
     target_include_directories("${exe_name}" PRIVATE
       "${CMAKE_CURRENT_SOURCE_DIR}"
       ${OP2_APP_INCLUDES})
     target_compile_definitions("${exe_name}" PRIVATE ${OP2_APP_DEFINES})
+    if(CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
+      target_compile_options("${exe_name}" PRIVATE
+        $<$<COMPILE_LANGUAGE:Fortran>:-ffixed-line-length-none;-ffree-line-length-none;-fcray-pointer>)
+    endif()
     set_target_properties("${exe_name}" PROPERTIES
       Fortran_MODULE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/mod/${exe_name}"
       Fortran_PREPROCESS ON)

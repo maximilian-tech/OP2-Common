@@ -1,0 +1,8 @@
+if(TARGET OP2::mpi AND TARGET OP2::HDF5Par)
+  add_executable(airfoil_tutorial_step6_airfoil_step6 airfoil_step6.cpp)
+  set_target_properties(airfoil_tutorial_step6_airfoil_step6 PROPERTIES OUTPUT_NAME airfoil_step6)
+  target_link_libraries(airfoil_tutorial_step6_airfoil_step6 PRIVATE OP2::mpi OP2::HDF5Par)
+  if(UNIX)
+    target_link_libraries(airfoil_tutorial_step6_airfoil_step6 PRIVATE m)
+  endif()
+endif()

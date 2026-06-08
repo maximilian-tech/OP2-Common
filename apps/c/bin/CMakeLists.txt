@@ -1,0 +1,1 @@
+add_custom_target(apps_c_bin_scripts SOURCES numawrap20)

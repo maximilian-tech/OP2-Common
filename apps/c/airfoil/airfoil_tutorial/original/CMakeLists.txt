@@ -1,0 +1,5 @@
+add_executable(airfoil_tutorial_original_airfoil_orig airfoil_orig.cpp)
+set_target_properties(airfoil_tutorial_original_airfoil_orig PROPERTIES OUTPUT_NAME airfoil_orig)
+if(UNIX)
+  target_link_libraries(airfoil_tutorial_original_airfoil_orig PRIVATE m)
+endif()
